@@ -1,0 +1,6 @@
+node_modules/
+.browser-libs/
+out/
+assets/test-tone*.wav
+.DS_Store
+*.log
