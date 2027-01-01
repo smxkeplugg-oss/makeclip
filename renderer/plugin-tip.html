@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>plugin-tip</title>
+<style>
+  @font-face { font-family: "Archivo Black"; src: url("../assets/fonts/ArchivoBlack-Regular.woff2") format("woff2"); font-weight: 400; }
+  @font-face { font-family: "Space Grotesk"; src: url("../assets/fonts/SpaceGrotesk-Bold.woff2") format("woff2"); font-weight: 700; }
+  @font-face { font-family: "Space Mono"; src: url("../assets/fonts/SpaceMono-Regular.woff2") format("woff2"); font-weight: 400; }
+  @font-face { font-family: "Space Mono"; src: url("../assets/fonts/SpaceMono-Bold.woff2") format("woff2"); font-weight: 700; }
+  html, body { margin: 0; padding: 0; background: #0a0908; overflow: hidden; }
+  canvas { display: block; width: 1080px; height: 1920px; }
+</style>
+</head>
+<body>
+<canvas id="stage" width="1080" height="1920"></canvas>
+<script>
+(function () {
+  const W = 1080, H = 1920;
+  const BG = "#0a0908";
+  const PAPER = "#f6f1e7";
+  const MUTED = "rgba(246,241,231,0.62)";
+  const LINE = "rgba(246,241,231,0.16)";
+  const ACCENT = "#ff5c1a";
+  const BODY = "#15120f";
+  const CONE = "#0d0b09";
+  const SLOT = "#2f2822";
+  const DEFAULT_TIP = ["High pass the reverb.", "Keep the low end mono."];
+  const canvas = document.getElementById("stage");
+  const ctx = canvas.getContext("2d");
+
+  function roundRect(x, y, w, h, r) {
+    const rr = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rr, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rr);
+    ctx.arcTo(x + w, y + h, x, y + h, rr);
+    ctx.arcTo(x, y + h, x, y, rr);
+    ctx.arcTo(x, y, x + w, y, rr);
+    ctx.closePath();
+  }
+
+  function wrapTitle(text, maxW, maxLines) {
+    const sizes = [58, 52, 48, 44];
+    for (const size of sizes) {
+      ctx.font = "700 " + size + "px 'Space Grotesk'";
+      const words = String(text).trim().split(/\s+/);
+      const lines = [];
+      let line = "";
+      for (const word of words) {
+        const next = line ? line + " " + word : word;
+        if (ctx.measureText(next).width <= maxW || !line) line = next;
+        else { lines.push(line); line = word; }
+      }
+      if (line) lines.push(line);
+      const widest = Math.max(...lines.map((l) => ctx.measureText(l).width));
+      if (lines.length <= maxLines && widest <= maxW) return { size, lines };
+    }
+    ctx.font = "700 44px 'Space Grotesk'";
+    return { size: 44, lines: [String(text).trim()] };
+  }
+
+  function fitTip(lines, maxW) {
+    let size = 76;
+    while (size > 44) {
+      ctx.font = "700 " + size + "px 'Space Grotesk'";
+      const widest = Math.max(...lines.map((l) => ctx.measureText(l).width));
+      if (widest <= maxW) break;
+      size -= 4;
+    }
+    ctx.font = "700 " + size + "px 'Space Grotesk'";
+    return size;
+  }
+
+  function drawHeader(phase) {
+    ctx.save();
+    ctx.textBaseline = "alphabetic";
+    ctx.font = "700 28px 'Space Mono'";
+    ctx.letterSpacing = "8px";
+    ctx.fillStyle = PAPER;
+    ctx.textAlign = "left";
+    ctx.fillText("SMOKE MIX LAB", 84, 116);
+    ctx.fillStyle = MUTED;
+    ctx.textAlign = "right";
+    ctx.fillText("PLUGIN TIP", 996, 116);
+    ctx.letterSpacing = "0px";
+    ctx.fillStyle = LINE;
+    ctx.fillRect(84, 152, 912, 2);
+    ctx.restore();
+  }
+
+  function drawWordmark(phase) {
+    ctx.save();
+    ctx.textBaseline = "alphabetic";
+    ctx.textAlign = "left";
+    ctx.font = "400 196px 'Archivo Black'";
+    ctx.fillStyle = PAPER;
+    ctx.fillText("Smoke", 70, 344);
+    const w = ctx.measureText("Smoke").width;
+    const pulse = 1 + 0.14 * Math.sin(phase * 2);
+    const s = 46 * pulse;
+    const cx = 78 + w + 28;
+    const cy = 344 - 22;
+    ctx.fillStyle = ACCENT;
+    roundRect(cx - s / 2, cy - s / 2, s, s, 12);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawTitle(title) {
+    const wrapped = wrapTitle(title, 912, 2);
+    const size = wrapped.size;
+    const lh = size * 1.06;
+    const top = 392;
+    ctx.save();
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
+    ctx.font = "700 " + size + "px 'Space Grotesk'";
+    ctx.fillStyle = MUTED;
+    ctx.fillText(wrapped.lines[0], 84, top + size * 0.84);
+    for (let i = 1; i < wrapped.lines.length; i++) {
+      ctx.fillText(wrapped.lines[i], 84, top + size * 0.84 + i * lh);
+    }
+    ctx.restore();
+    return top + wrapped.lines.length * lh;
+  }
+
+  function drawTip(lines, topY) {
+    const lhSize = fitTip(lines, 866);
+    const lh = lhSize * 1.14;
+    const top = topY + 34;
+    ctx.save();
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
+    ctx.font = "700 " + lhSize + "px 'Space Grotesk'";
+    ctx.fillStyle = PAPER;
+    lines.forEach((line, i) => {
+      ctx.fillText(line, 122, top + lhSize * 0.84 + i * lh);
+    });
+    // accent bar on the left of the tip
+    ctx.fillStyle = ACCENT;
+    roundRect(84, top + 4, 10, lines.length * lh - 14, 5);
+    ctx.fill();
+    ctx.restore();
+    return top + lines.length * lh;
+  }
+
+  function drawSpeaker(cx, cy, r, angle) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fillStyle = CONE;
+    ctx.fill();
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = "#2c251f";
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 0, r + 9, 0, Math.PI * 2);
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = "rgba(255,92,26," + (0.22 + 0.18 * Math.sin(angle)) + ")";
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 0, r - 18, 0, Math.PI * 2);
+    ctx.fillStyle = "#13100d";
+    ctx.fill();
+    ctx.rotate(angle);
+    for (let k = 0; k < 6; k++) {
+      ctx.save();
+      ctx.rotate((k * Math.PI * 2) / 6);
+      ctx.beginPath();
+      ctx.moveTo(0, -(r - 28));
+      ctx.arc(0, 0, r - 28, -Math.PI / 2 - 0.16, -Math.PI / 2 + 0.16, true);
+      ctx.arc(0, 0, 34, -Math.PI / 2 + 0.3, -Math.PI / 2 - 0.3, false);
+      ctx.closePath();
+      ctx.fillStyle = SLOT;
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.beginPath();
+    ctx.arc(0, 0, 28, 0, Math.PI * 2);
+    ctx.fillStyle = ACCENT;
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(0, 0, 10, 0, Math.PI * 2);
+    ctx.fillStyle = CONE;
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawBoombox(phase) {
+    // pushed low: body sits in the lower half of the frame
+    const bx = 210, by = 1250, bw = 660, bh = 380;
+    ctx.save();
+    ctx.beginPath();
+    ctx.lineWidth = 16;
+    ctx.strokeStyle = "#3a3229";
+    ctx.lineCap = "round";
+    roundRect(bx + 195, by - 64, 270, 130, 46);
+    ctx.stroke();
+    roundRect(bx, by, bw, bh, 42);
+    ctx.fillStyle = BODY;
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "rgba(246,241,231,0.16)";
+    ctx.stroke();
+    ctx.fillStyle = "rgba(246,241,231,0.10)";
+    roundRect(bx + 40, by + 30, 130, 14, 7);
+    ctx.fill();
+    roundRect(bx + bw - 170, by + 30, 130, 14, 7);
+    ctx.fill();
+    ctx.restore();
+
+    const cy = by + bh / 2 + 24;
+    const r = 118;
+    const spin = phase * 2;
+    drawSpeaker(bx + 185, cy, r, spin);
+    drawSpeaker(bx + bw - 185, cy, r, -spin);
+
+    ctx.save();
+    for (let i = 0; i < 3; i++) {
+      const on = (Math.floor(phase / (Math.PI * 2 / 3)) % 3) === i ? 1 : 0.25;
+      ctx.beginPath();
+      ctx.arc(bx + bw / 2 - 26 + i * 26, by + bh - 44, 7, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(255,92,26," + (0.25 + 0.75 * on) + ")";
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawWaveform(phase) {
+    const cy = 1728;
+    const n = 41, bw = 10, gap = 10;
+    const total = n * bw + (n - 1) * gap;
+    const x0 = (W - total) / 2;
+    ctx.save();
+    ctx.fillStyle = LINE;
+    ctx.fillRect(135, cy - 1, W - 270, 2);
+    for (let i = 0; i < n; i++) {
+      const s = Math.sin((i + 1) * 12.9898 + 4.1) * 43758.5453;
+      const a = s - Math.floor(s);
+      const f1 = 1 + Math.floor(a * 3);
+      const f2 = f1 + 1;
+      const v = 0.5 + 0.5 * (0.62 * Math.sin(f1 * phase + a * 6.283) + 0.38 * Math.sin(f2 * phase + a * 17.0));
+      const env = Math.pow(Math.sin((Math.PI * (i + 0.5)) / n), 0.55);
+      const h = 12 + 100 * Math.pow(v, 1.25) * env;
+      const x = x0 + i * (bw + gap);
+      ctx.fillStyle = ACCENT;
+      roundRect(x, cy - h / 2, bw, h, 5);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawFooter() {
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.textBaseline = "alphabetic";
+    ctx.font = "400 26px 'Space Mono'";
+    ctx.letterSpacing = "6px";
+    ctx.fillStyle = MUTED;
+    ctx.fillText("smokemixlab.org", W / 2 + 3, 1866);
+    ctx.restore();
+  }
+
+  function renderFrame(t, opts) {
+    const dur = opts && opts.duration > 0 ? opts.duration : 6;
+    const title = (opts && opts.title) || "Smoke Mix";
+    const tip = opts && opts.tip_lines && opts.tip_lines.length ? opts.tip_lines : DEFAULT_TIP;
+    const u = ((t % dur) + dur) % dur / dur;
+    const phase = Math.PI * 2 * u;
+
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = BG;
+    ctx.fillRect(0, 0, W, H);
+
+    // warm glow low behind the boombox, breathing once per loop
+    const g = ctx.createRadialGradient(540, 1440, 40, 540, 1440, 560);
+    const glow = 0.32 + 0.06 * Math.sin(phase);
+    g.addColorStop(0, "rgba(255,92,26," + glow + ")");
+    g.addColorStop(0.5, "rgba(255,92,26,0.08)");
+    g.addColorStop(1, "rgba(10,9,8,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+
+    drawHeader(phase);
+    drawWordmark(phase);
+    const titleBottom = drawTitle(title);
+    drawTip(tip, Math.max(560, titleBottom + 40));
+    drawBoombox(phase);
+    drawWaveform(phase);
+    drawFooter();
+  }
+
+  window.pluginTip = { render: renderFrame, width: W, height: H, template: "plugin-tip" };
+})();
+</script>
+</body>
+</html>
