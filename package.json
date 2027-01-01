@@ -1,0 +1,13 @@
+{
+  "name": "makeclip",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Smoke Mix Lab promo clip maker. HTML canvas frames to vertical MP4 with ffmpeg.",
+  "type": "module",
+  "scripts": {
+    "make": "node makeclip.mjs"
+  },
+  "dependencies": {
+    "playwright": "1.49.1"
+  }
+}
